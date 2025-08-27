@@ -1,0 +1,902 @@
+---
+title: "Project 3: Diabetes"
+author: "Nick Clouse, Jace Claassen, Molly O'Connor"
+date: "2024-12-02"
+bibliography: diabetesBib.bib
+csl: apa.csl
+output: 
+  html_document:
+    toc: TRUE
+    toc_float: TRUE
+    code_folding: hide
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE,results = 'hide',message=FALSE,warning=FALSE)
+suppressMessages(library(tidyverse))
+```
+
+```{r}
+library(tidyverse)
+library(knitr)
+library(pROC)
+```
+
+# Introduction
+
+Diabetes is a chronic health condition that affects how the body processes blood sugar (glucose), a vital source of energy. An individual who has diabetes either doesn't produce enough insulin, a hormone produced by the pancreas that helps glucose enter cells, or they cannot effectively use it. This leads to elevated blood sugar levels which can be dangerous. Over time, uncontrolled diabetes can lead to serious health complications, including, "heart disease, vision loss, and kidney disease" [@key1]. Alarmingly, diabetes is on the rise, according to the World Health Organization, "14% of adults aged 18 and older were living with diabetes in 2022, doubling from just 7% in 1990." They also mentioned that, "In 2021, diabetes was the direct cause of 1.6 million deaths" [@key2]. It is apparent that diabetes is an urgent issue that needs to be addressed. Although "there is no cure for diabetes, treatment can manage the condition and people may be able to reach a stage of diabetes remission" [@key3].
+
+The focus on this project is diabetes prediction. Using different data sets we will create models to help us predict the likelihood of an individual having diabetes using various variables across different demographics. Predictive analysis in healthcare is extremely valuable an could be used to identify individuals at risk to take preventive or early actions to mitigate the effects of diabetes. In this project we use three distinct data sets. The first consists of health data from women in Pima, India, while the second includes a more diverse demographic. The third data set contains thousands of entries, allowing for a better way to test and create a model. Using statistical analysis, this project aims to uncover some of the key predictors of diabetes and create three models that can successfully predict if someone is more likely to have diabetes based on these variables. Overall, we will show how data science can play a critical role in addressing a condition that affects millions.
+
+# Task 1 - DiabetesPima Data Set
+
+```{r, echo=TRUE}
+diabetes <- read.csv("~/Desktop/DS-325/diabetesPima.csv")
+diabetes <- diabetes%>%
+  mutate(old = Age >= 30,
+         young = Age < 25,
+         manyPregnancies = Pregnancies >= 5,
+         highGlucose = Glucose >= 125)
+```
+
+We first looked at the DiabetesPima data set, which has health data from women in Pima, India. To find the quality predictors within this data set we began by running tests on models with only one predictor. This allows me to see how they perform as individuals rather than when they are as a whole. Along with this we created a density plot, filled in by the outcome of if the patient is diabetic or not. If you were to assume that every person doesn't have diabetes the baseline success rate would be 65.1% which is what helped me determine which factors are good and bad. We found the following results of success rate within the training model: Insulin- 65.79%, BMI- 63.51%, Glucose- 72.96%, Pregnancies- 67.1%, Blood Pressure- 64.03%, Skin Thickness- 60.42%, Age: 64.8%. What we learned from this is that alone Glucose is our best predictor and that many of the other predictors are even or worse which of course is not ideal. This encouraged us to make density plots so we could visually see what is happening. Below is 7 density plots colored by if the person does or doesn't have diabetes. Pink means Non-diabetic whereas blue means there is diabetes.
+
+```{r, echo=TRUE}
+ggplot(diabetes, aes(x = Age, fill = factor(Outcome))) +
+  geom_density(alpha = 0.5) +
+  labs(title = "Figure 1.1 - Density Plot of Age by Diabetic Outcome",
+       x = "Age",
+       y = "Density",
+       fill = "Diabetic Outcome") +
+  scale_fill_manual(values = c("0" = "lightblue", "1" = "lightcoral"), labels = c("Non-diabetic", "Diabetic")) +
+  theme_minimal()
+
+ggplot(diabetes, aes(x = SkinThickness, fill = factor(Outcome))) +
+  geom_density(alpha = 0.5) +
+  labs(title = "Figure 1.2 - Density Plot of SkinThickness by Diabetic Outcome",
+       x = "SkinThickness",
+       y = "Density",
+       fill = "Diabetic Outcome") +
+  scale_fill_manual(values = c("0" = "lightblue", "1" = "lightcoral"), labels = c("Non-diabetic", "Diabetic")) +
+  theme_minimal()
+
+ggplot(diabetes, aes(x = BloodPressure, fill = factor(Outcome))) +
+  geom_density(alpha = 0.5) +
+  labs(title = "Figure 1.3 - Density Plot of BloodPressure by Diabetic Outcome",
+       x = "Blood Pressure",
+       y = "Density",
+       fill = "Diabetic Outcome") +
+  scale_fill_manual(values = c("0" = "lightblue", "1" = "lightcoral"), labels = c("Non-diabetic", "Diabetic")) +
+  theme_minimal()
+
+ggplot(diabetes, aes(x = Pregnancies, fill = factor(Outcome))) +
+  geom_density(alpha = 0.5) +
+  labs(title = "Figure 1.4 - Density Plot of Pregnancies by Diabetic Outcome",
+       x = "Pregnancies",
+       y = "Density",
+       fill = "Diabetic Outcome") +
+  scale_fill_manual(values = c("0" = "lightblue", "1" = "lightcoral"), labels = c("Non-diabetic", "Diabetic")) +
+  theme_minimal()
+
+ggplot(diabetes, aes(x = Glucose, fill = factor(Outcome))) +
+  geom_density(alpha = 0.5) +
+  labs(title = "Figure 1.5 - Density Plot of Glucose by Diabetic Outcome",
+       x = "Glucose",
+       y = "Density",
+       fill = "Diabetic Outcome") +
+  scale_fill_manual(values = c("0" = "lightblue", "1" = "lightcoral"), labels = c("Non-diabetic", "Diabetic")) +
+  theme_minimal()
+
+ggplot(diabetes, aes(x = BMI, fill = factor(Outcome))) +
+  geom_density(alpha = 0.5) +
+  labs(title = "Figure 1.6 - Density Plot of BMI by Diabetic Outcome",
+       x = "BMI",
+       y = "Density",
+       fill = "Diabetic Outcome") +
+  scale_fill_manual(values = c("0" = "lightblue", "1" = "lightcoral"), labels = c("Non-diabetic", "Diabetic")) +
+  theme_minimal()
+
+ggplot(diabetes, aes(x = Insulin, fill = factor(Outcome))) +
+  geom_density(alpha = 0.5) +
+  labs(title = "Figure 1.7 - Density Plot of Insulin by Diabetic Outcome",
+       x = "Insulin",
+       y = "Density",
+       fill = "Diabetic Outcome") +
+  scale_fill_manual(values = c("0" = "lightblue", "1" = "lightcoral"), labels = c("Non-diabetic", "Diabetic")) +
+  theme_minimal()
+```
+
+After taking a look through the plots it became apparent that age, pregnancies and glucose were the most notable. What we saw was people above age 35 had an increased risk, people lower than 25 had a decreased risk, 5 or more pregnancies increased the risk and finally that a glucose level of 125 and higher was a great risk. These are what we ended up feature engineering to get the best success rate. Otherwise there seemed to be no notable correlations between diabetes and the other variables.
+
+Now that we have identified what variables do and don't work and additionally added 4 new variables we were ready to create our final model:
+
+### Our Model {.tabset}
+
+#### Log Odds Equation (logit) 
+$$
+\text{logodds(Diabetic[yes])} = -0.1744 - 0.0055 \cdot 1_\text{Age} + 
+1.796 \cdot 1_\text{Old} \\-0.1376 \cdot 1_\text{Young} + 0.0049 \cdot 1_\text{Glucose} + \\.1215 \cdot 1_\text{HighGlucose} + 0.0564 \cdot 1_\text{ManyPregnancies} 
+$$
+
+#### Odds Equation
+$$
+\text{odds(Diabetic[yes])} = e^{-0.1744 - 0.0055 \cdot 1_\text{Age} + 
+1.796 \cdot 1_\text{Old} -0.1376 \cdot 1_\text{Young} + 0.0049 \cdot 1_\text{Glucose} + \\.1215 \cdot 1_\text{HighGlucose} + 0.0564 \cdot 1_\text{ManyPregnancies}}
+$$
+
+#### Probability Equation 
+$$
+\text{P(Diabetic[yes])} = \frac{e^{-0.1744 - 0.0055 \cdot 1_\text{Age} + 
+1.796 \cdot 1_\text{Old} -0.1376 \cdot 1_\text{Young} + 0.0049 \cdot 1_\text{Glucose} + \\.1215 \cdot 1_\text{HighGlucose} + 0.0564 \cdot 1_\text{ManyPregnancies}}}{1+e^{-0.1744 - 0.0055 \cdot 1_\text{Age} + 
+1.796 \cdot 1_\text{Old} -0.1376 \cdot 1_\text{Young} + 0.0049 \cdot 1_\text{Glucose} + \\.1215 \cdot 1_\text{HighGlucose} + 0.0564 \cdot 1_\text{ManyPregnancies}}}
+$$
+
+### Explaing Our model 
+
+Within our model a positive will increase the odds that we predict they have diabetes and a negative increase the odds of predicting they don't have diabetes. This is especially evident in the `old` and `young` coefficient because `old` has a large coefficient of .1796 and `young` has a negative coefficient of -.1376. This indicated that when someone is older than 30, their odds within this model of being diabetic go up drastically and vice versa for young. The negative coefficient with `age` indicates that as time goes on within the young and old category that the odds of diabetes slightly decreases. Along with this for every value that `glucose` goes up the odds increase, in addition if you reach the threshold of 125 in glucose your odds of diabetes goes up drastically which is shown by the variable`High Glucose`'s coefficient of .1215.
+
+### Testing Our Model
+
+As mentioned previously if you were to assume that every person doesn't have diabetes the baseline success rate would be 65.1%. With this model we found a success rate of 74.3% in training data set which as a baseline is a clear 9% improvement. This was done with a .32 cutoff which we found to be the best way to balance accuracy and avoidance of false negatives. When the cutoff was increased up to .36 our success rate increased to 75.1% but at the same time allowed for much more false negatives.
+
+```{r, echo=TRUE}
+set.seed(1)
+trainingRows <- sample( 1:nrow(diabetes), size = floor(0.80*nrow(diabetes)),replace=FALSE)
+training <- diabetes[trainingRows, ]
+testing <- diabetes[-trainingRows, ]
+
+modelTraining <- glm(Outcome ~ Age + old + young + Glucose + highGlucose + manyPregnancies, family = binomial, data = training)
+
+modelTesting <- glm(Outcome ~ Age + old + young + Glucose + highGlucose  + manyPregnancies, family = binomial, data = testing)
+
+training <- training %>% 
+  mutate(
+    training_predictions = predict.glm(modelTraining, newdata=training, type="response"),
+    predicted_class = ifelse(training_predictions < .32, "Predicted No Diabetes", "Predicted Diabetes"),
+    diabetes_class = ifelse(Outcome == 0, "Is Not Diabetes","Is Diabetes")
+  )
+
+testing <- testing %>% 
+  mutate(
+    testing_predictions = predict.glm(modelTraining, newdata=testing, type="response"),
+    predicted_class = ifelse(testing_predictions < .32, "Predicted No Diabetes", "Predicted Diabetes"),
+    diabetes_class = ifelse(Outcome == 0, "Is Not Diabetes","Is Diabetes")
+  )
+
+training_confusion_matrix <- table(training$diabetes_class , training$predicted_class) 
+testing_confusion_matrix <- table(testing$diabetes_class , testing$predicted_class) 
+
+training_class_success_rate <- sum(diag(training_confusion_matrix)) / nrow(training)
+training_class_error_rate <- 1 - training_class_success_rate
+testing_class_success_rate <- sum(diag(testing_confusion_matrix)) / nrow(testing)
+testing_class_error_rate <- 1 - testing_class_success_rate
+```
+
+```{r confusion-matrices, echo=FALSE, results='asis'}
+library(knitr)
+knitr::kable(
+  training_confusion_matrix,
+  caption = "Training Model Confusion Matrix"
+)
+
+knitr::kable(
+  testing_confusion_matrix,
+  caption = "Testing Model Confusion Matrix"
+)
+```
+\n
+
+***Training Success Rate***: 74.43%
+
+***Training Error Rate***: 25.57%
+
+\n 
+
+***Testing Success Rate***: 74.03%
+
+***Testing Error Rate***: 25.97%
+
+When observing the matrix it is important to note which are false positives and false negative and what those imply. A false positive is the less worse of the two and is found when you're told you have diabetes but don't actually have it. This is seen as the bottom left value in the matrix with the value of 110. Which when compared to the entire data set is 110/768 or 14.32%. While still far from ideal false positives are less impact because it doesn't directly affect your health like a false negative. Rather it will likely require more tests, increase stress and cost's money. Whereas if you conclude someone doesn't have diabetes when they actually do it could delay treatment leading to worse outcomes, progression of disease, or even death. Within our model we tried to increase the number of false positives and decrease the amount of false negatives while still trying to achieve the highest success rate possible. The final result for false negatives within our training set was 47/768 or 6.12%.
+
+Lastly, it was important to determine if this model was significantly better than our original success rate of 65.1%. To do this we conducted a hypothesis test. Our null hypothesis is the proportion of success within our model is not significantly different to the default rate of 65.1%. Our alternate hypothesis is the proportion of success within our model is greater than the default rate of 65.1%.
+
+
+Despite the false positives and negatives, our model was still pretty successful with a ***74.03% success rate***. This means that our model correctly classifies 74.03% of the cases. To see if our model is statistically different than a null or naive model we can run a hypothesis test.
+
+Based on summary statistics, if you were to assume that every person doesn't have diabetes the baseline success rate would be 65.1%. We will use this success rate as our null/naive model when testing our model's success rate for significance.
+
+```{r, echo=TRUE, eval=TRUE}
+observed_success_rate <- 0.7403 
+null_rate <- 0.651  # Null rate (65.1%)
+n <- 768  # Sample size
+
+# Calculate the z-statistic
+z_statistic <- (observed_success_rate - null_rate) / sqrt((null_rate * (1 - null_rate)) / n)
+
+# Calculate the p-value
+p_value <- 1 - pnorm(abs(z_statistic))
+```
+
+***Hypothesis Test***
+
+$H_0$: $p=0.651$ (Our models success rate is equal to the default rate of 65.1%).
+
+$H_A$: $p>0.651$ (Our models success rate is better than 65.1%).
+
+Our Model Success Rate (On Testing Data): 74.03%
+
+Confidence level: 95%
+
+z-score = $\frac{\hat{p} - p_0}{\sqrt{\frac{p_0(1 - p_0)}{n}}}$ = 5.1919
+
+***p-value***: 2.906931e-08
+
+After calculation, we found that our model has a p value of .000000029. Since our p-value is below our cutoff of .05 it means we can very confidently reject the null hypothesis that the proportion of success within our model is not significantly different to the default rate of 65.1%. In conclusion our model isn't perfect, but it is surely better than the null assumption that everyone doesn't have diabetes.
+
+```{r,echo=TRUE}
+# Model Success Rate
+observed_success_rate <- 0.744299  # Insulin success rate (65.7%)
+null_rate <- 0.651  # Null rate (65.1%)
+n <- 768  # Sample size
+
+# Calculate the z-statistic
+z_statistic <- (observed_success_rate - null_rate) / sqrt((null_rate * (1 - null_rate)) / n)
+
+# Calculate the p-value
+p_value <- 1 - pnorm(abs(z_statistic))
+
+# Print results
+#cat("Model - P-value:", p_value, "\n")
+```
+
+# Task 2 - Diabetes Task 2 Data Set
+
+## Part 1 - Our Model
+
+```{r, echo=TRUE, eval=TRUE}
+library(openintro)
+library(dplyr)
+diab <- read.csv("~/Desktop/DS-325/diabetesTask2.csv")
+diab$Diabetic <- trimws(diab$Diabetic)
+diab$Diabetic[diab$Diabetic == ""] <- NA
+
+diab <- diab %>%
+  mutate(BPLevel = tolower(str_trim(BPLevel))) %>%
+  filter(!is.na(Diabetic)) %>%
+  mutate(Diabetic = as.factor(Diabetic),
+         Gender = as.factor(Gender),
+         FamilyDiabetes = as.factor(FamilyDiabetes),
+         highBP = as.factor(highBP),
+         PhysicallyActive = as.factor(PhysicallyActive),
+         Smoking = as.factor(Smoking),
+         Alcohol = as.factor(Alcohol),
+         Age = as.factor(Age),
+         RegularMedicine = as.factor(RegularMedicine),
+         JunkFood = as.factor(JunkFood),
+         Stress = as.factor(Stress),
+         BPLevel = as.factor(BPLevel),
+         UriationFreq = as.factor(UriationFreq),
+         )
+
+# Reorder the levels of Age
+library(forcats)
+
+diab$Age <- fct_relevel(diab$Age, 
+                        "less than 40", 
+                        "40-49", 
+                        "50-59", 
+                        "60 or older")
+
+diab$PhysicallyActive <- fct_relevel(diab$PhysicallyActive, 
+                        "none", 
+                        "less than half an hr",
+                        "more than half an hr", 
+                        "one hr or more")
+
+model_all <- glm(Diabetic ~ ., data=diab, family = "binomial")
+summary_all = summary(model_all)
+
+coefficients = summary_all$coefficients
+
+table_df = data.frame(
+  `Test Statistic` = coefficients[, "z value"],
+  `P Value` = coefficients[, "Pr(>|z|)"]
+)
+
+model <- glm(Diabetic ~ Age + FamilyDiabetes + PhysicallyActive + RegularMedicine, data=diab, family = "binomial")
+summary(model)
+
+```
+
+When creating our model, a few columns from the diabetic data set had to be cleaned. The variable `BPLevel` originally had 6 different levels ("high "normal", "low", "Low", "High", "normal "). To fix this we stripped any white space that was trailing and converted all levels to lowercase to avoid repeats.  For the `Diabetic` column we trimmed any white space and replaced empty strings with NA to ensure we would correctly handle missing values. Then we converted several variables, such as `Gender`, `FamilyDiabetes`, `PhysicallyActive`, and others, into factors to treat them as categorical variables. Also, we reordered the levels of `Age` and `PhysicallyActive` columns to make more sense. The `Age` levels were reordered from younger to older age groups, and `PhysicallyActiv`e levels were reordered from no activity to increasing levels of physical activity. After these changes were made we started to look at which variables had a significant affect on predicting diabetes to create a logistic regression model. We did this by creating a model with all the variables which can be seen in the table below.
+
+```{r coefficient_table, echo=FALSE, results='asis'}
+knitr::kable(table_df, caption = "Table 1: Summary of Model Coefficients")
+```
+
+Using this table we chose specific variables based on their signifigance level to create our model. 
+
+### Our Model {.tabset}
+
+#### Log Odds Equation (logit) 
+$$
+\text{logodds(Diabetic[yes])} = -4.1516 + 1.6565 \cdot 1_\text{Age [40-49]} + 
+1.9093 \cdot 1_\text{Age[50-59]} \\+3.58 \cdot 1_\text{Age[60 or older]} + 1.2875 \cdot 1_\text{FamilyDiabetes[yes]} - \\0.8359 \cdot 1_\text{PhysicallyActive[less than half an hr]} - 0.4613 \cdot 1_\text{PhysicallyActive[more than half an hr]} + \\0.7526 \cdot  1_\text{PhysicallyActive[one hr or more]} + 2.4477 \cdot 1_\text{RegularMedicine[yes]}
+$$
+
+#### Odds Equation 
+$$
+\text{odds(Diabetic[yes])} = e^{-4.1516 + 1.6565 \cdot 1_\text{Age [40-49]} + 
+1.9093 \cdot 1_\text{Age[50-59]} \\+3.58 \cdot 1_\text{Age[60 or older]} + 1.2875 \cdot 1_\text{FamilyDiabetes[yes]} - \\0.8359 \cdot 1_\text{PhysicallyActive[less than half an hr]} - 0.4613 \cdot 1_\text{PhysicallyActive[more than half an hr]} + \\0.7526 \cdot  1_\text{PhysicallyActive[one hr or more]} + 2.4477 \cdot 1_\text{RegularMedicine[yes]}}
+$$
+
+#### Probability Equation 
+$$
+\text{P(Diabetic[yes])} = \frac{e^{-4.1516 + 1.6565 \cdot 1_\text{Age [40-49]} + 
+1.9093 \cdot 1_\text{Age[50-59]} \\+3.58 \cdot 1_\text{Age[60 or older]} + 1.2875 \cdot 1_\text{FamilyDiabetes[yes]} - \\0.8359 \cdot 1_\text{PhysicallyActive[less than half an hr]} - 0.4613 \cdot 1_\text{PhysicallyActive[more than half an hr]} + \\0.7526 \cdot  1_\text{PhysicallyActive[one hr or more]} + 2.4477 \cdot 1_\text{RegularMedicine[yes]}}}{1+e^{-4.1516 + 1.6565 \cdot 1_\text{Age [40-49]} + 
+1.9093 \cdot 1_\text{Age[50-59]} \\+3.58 \cdot 1_\text{Age[60 or older]} + 1.2875 \cdot 1_\text{FamilyDiabetes[yes]} - \\0.8359 \cdot 1_\text{PhysicallyActive[less than half an hr]} - 0.4613 \cdot 1_\text{PhysicallyActive[more than half an hr]} + \\0.7526 \cdot  1_\text{PhysicallyActive[one hr or more]} + 2.4477 \cdot 1_\text{RegularMedicine[yes]}}}
+$$
+
+### Explaining Our Model
+
+`Intercept - 4.1516`
+
+When all predictors are at their reference level the odds of being diabetic are $e^{-4.1516} = 0.0157$. This indicates a very low likelihood of being diabetic at the baseline.
+
+`Age`
+
+Age was included in the model because its coefficients were statistically significant and when creating a plot that shows the proportion of diabetes separated by age you can see a clear trend.
+
+```{r, echo=TRUE, eval=TRUE}
+library(ggplot2)
+
+ggplot(diab, aes(x=Age, fill = as.factor(Diabetic))) +
+  geom_bar(position="fill") +
+  labs(title = "Figure 2.1: Proportion of Diabetic by Age", x = "Age", y = "Proportion", fill = "Diabetic Outcome") +
+    scale_fill_manual(values = c("no" = "lightblue", "yes" = "lightcoral"), labels = c("Non-diabetic", "Diabetic")) 
+```
+
+As you can see in the graph, different ages have very different proportions of Diabetic and non-Diabetic, the proportion of Diabetic people tend to increase as age increases.
+
+- `Age[40-49]- (1.6565)`: Of the people aged 40-49 the odds of being diabetic are $e^{1.6565} = 5.24$. This means that the odds of being diabetic is 5.24 times higher for people in their 40s.
+
+- `Age[50-59] - (1.9093)`: Of the people aged 50-59 the odds of being diabetic are are $e^{1.9093} = 6.75$. This means that the odds of being diabetic is 6.75 times higher for people in their 50s.
+
+-   `Age[60 or older] - (3.58)`: Of the people aged 60 or older the odds of being diabetic are are $e^{3.58} = 35.87$. This means that the odds of being diabetic is 35.87 times higher for people over the age of 60.
+
+`Family Diabetes`
+
+This variable tells us yes or no if their family has history of diabetes. We chose to use this variable as a predictor in our model because it's coefficient was statistically significant and when looking at a graph that shows the proportion of diabetic people between those with family diabetes and those without there is a clear trend.
+
+```{r, echo=TRUE, eval=TRUE}
+ggplot(diab, aes(x = FamilyDiabetes, fill = as.factor(Diabetic))) +geom_bar(position="fill") +
+  labs(title = "Figure 2.2: Proportion of Diabetic by Family Diabetes", x = "History of Family Diabetes (yes/no)", y = "Proportion", fill="Diabetic Outcome") + scale_fill_manual(values = c("no" = "lightblue", "yes" = "lightcoral"), labels = c("Non-diabetic", "Diabetic"))
+```
+
+Looking at the graph, 23% of people in the group with no family history of diabetes have diabetes now. Where as around 40% of people in the group with family history of diabetes have diabetes now.
+
+-   `Family Diabetes[yes] - (1.2875)`: Of the people whose families have had diabetes the odds of being diabetic are $e^{1.2875} = 3.62$. This means that the odds of being diabetic is 3.62 times higher for people with diabetes in their family history.
+
+`Physically Active`
+
+The variable "PhysicallyActive" which describes how much physical activity someone gets was included in the model because its coefficients were statistically significant, and when creating a plot that shows the proportion of diabetes separated by physical activity you can see a clear trend.
+
+```{r, echo=TRUE, eval=TRUE}
+ggplot(diab, aes(x =PhysicallyActive, fill = as.factor(Diabetic))) +geom_bar(position="fill") +
+  labs(title = "Figure 2.3: Proportion of Diabetic by Physical Activity", x = "Physical Activity Trends", y = "Proportion", fill="Diabetic Outcome") + scale_fill_manual(values = c("no" = "lightblue", "yes" = "lightcoral"), labels = c("Non-diabetic", "Diabetic"))
+```
+
+The graph shows that individuals who engage in no physical activity have the highest proportion of diabetes, as expected. Interestingly, the groups with less than half an hour and more than half an hour of physical activity show similar proportions of diabetes. Surprisingly, those who engage in one hour or more of physical activity have the second-highest proportion of diabetes.
+
+-   `PhysicallyActive[less than half an hr] - (-0.8359)`: Of the people who engage in less than half an hour of physical activity the odds of being diabetic are $e^{-0.8359} = 0.4334$. Since $0.433$ is less than 1, then being physically active for less than half an hour decreases the odds of being diabetic $(1-0.433) * 100 = 56.7$%. This means that being active for less than half an hour is associated with a 56.7% decrease in the odds of being diabetic.
+
+-   `PhysicallyActive[more than half an hr] - (-0.4613):` Of the people who engage in more than half an hour of physical activity the odds of being diabetic are $e^{-0.8359} = 0.6304$. Since $0.6304$ is less than 1, then being physically active for more than half an hour decreases the odds of being diabetic, $(1-0.6304) * 100 = 36.95$%. This means that being active for more than half an hour is associated with a 36.95% decrease in the odds of being diabetic compared to the reference group.
+
+-   `PhysicallyActive[one hr or more] - (0.7526):` For the group of people who engage in one hour or more of physical activity the odds of being diabetic are $e^{0.7526} = 2.12$. This means that the odds of being diabetic is 2.12 times higher for people who are physically active for an hour or more.
+
+`Regular Medicine`
+
+This variable tells us if a person takes medicine on a regular basis. We chose to use this variable as a predictor in our model because it's coefficient was statistically significant and when looking at a graph that shows the proportion of diabetic people between those who take medicine regularly and those who don't there is a clear trend.
+
+```{r, echo=TRUE, eval=TRUE}
+ggplot(diab, aes(x = RegularMedicine, fill = as.factor(Diabetic))) +geom_bar(position="fill") +
+  labs(title = "Figure 2.4: Proportion of Diabetic by Medicine Intake", x = "Regular Intake of Medicine", y = "Proportion", fill="Diabetic Outcome") + scale_fill_manual(values = c("no" = "lightblue", "yes" = "lightcoral"), labels = c("Non-diabetic", "Diabetic"))
+```
+
+From this graph, you can see that for the group of people who don't have don't have a regular intake of medicine the proportion of diabetes is around 10%. Where as for the group of people who do have a regular intake of medicine the proportion of diabetes is around 65%.
+
+-   `RegularMedicine[yes] - (2.4477)`: For the group of people who take medicine on a regular basis the odds of being diabetic are $e^{2.4477} = 11.56$. This means that the odds of being diabetic is 11.56 times higher for people who take medicine on a regular basis.
+
+\*All other variables were excluded to maintain simplicity, as they did not show enough statistical significance.
+
+### Testing Our Model
+
+```{r, echo=TRUE, eval=TRUE}
+predictions <- diab %>% 
+  mutate(
+    testing_predictions = predict.glm(model, newdata=diab, type="response"),
+    predicted_class = ifelse(testing_predictions < 0.5, "Not Diabetes", "Is Diabetes"),
+    diab_class = ifelse(Diabetic == "no", "Not Diabetes","Is Diabetes")
+  )
+
+confusion_matrix <- table(predictions$diab_class, predictions$predicted_class)
+knitr::kable(
+  confusion_matrix,
+  caption = "Model Confusion Matrix")
+
+success_rate <- sum(diag(confusion_matrix)) / nrow(diab)
+```
+
+Looking at our matrix we can see that our model had 44 false positives. These are cases where the model incorrectly predicted a non-diabetic person as diabetic. This could lead to unnecessary medical interventions because a person would be diagnosed as diabetic when actually they are not. Our model had 60 false negatives. These are cases where the model incorrectly classifies a diabetic person as not diabetic. The medical implication of false negatives is much more severe, individuals who receive a false negative might not receive or seek out the proper treatment and medical attention they need which could lead to complications. It is much worse to miss a true diabetic case because it could cause long-term health consequences.
+
+When testing our model, the cutoff used for classifying whether a person is diabetic or not was 0.5. This means that if the predicted probability of being diabetic is greater than or equal to 0.5, then we classified the person as "Is Diabetes", and if it is less than 0.5, we classified them as "Not Diabetes".
+
+Despite the false positives and negatives, our model was still pretty successful with a ***88.97% success rate***. This means that our model correctly classifies 88.97% of the cases. To see if our model is statistically different than a null or naive model we can run a hypothesis test.
+
+Based on summary statistics, 685 of the 951 participants (72.03%) are classified as non-diabetic. That means that if you were to assume everyone isn't diabetic, our success rate would be 72.03%. We will use this success rate as our null/naive model when testing our model's success rate for significance.
+
+```{r, echo=TRUE, eval=TRUE}
+p <- .7203 #null
+sample_p <- .8897
+n <- 951
+SE <- sqrt((p*(1-p))/n)
+test_stat <- (sample_p - p)/SE
+p_value <- 1 - pnorm(test_stat)
+```
+
+***Hypothesis Test***
+
+$H_0$: $p=0.7203$ (Our models success rate is equal to the default rate of 72.03%).
+
+$H_A$: $p>0.7203$ (Our models success rate is better than 72.03%).
+
+Our Models Success Rate: 88.97%
+
+Confidence level: 95%
+
+z-score = $\frac{\hat{p} - p_0}{\sqrt{\frac{p_0(1 - p_0)}{n}}}$ = 11.64
+
+***p-value***: 0
+
+Because our $p-value$ is statistically significant, we have enough evidence to claim that the success rate 88.97% (given by our model) is significantly better than the default rate of 72.03% at a significance level of 0.05. Therefore, we conclude that our model has a strong ability to predict diabetes.
+
+## Part 2 - Comparing Models
+
+Now we have two models for two different data sets. Before we compare the models let's first address the key differences between the data sets. The two data sets differ significantly. The first data set focuses exclusively on women aged 21 and older from the Pima Indian population, it uses mostly numeric, medical predictors like glucose, blood pressure, and BMI, which give us medical insights into diabetes risk. In contrast, the second data set includes a much broader population with diverse demographics, and behavioral trends such as gender, age categories, physical activity, sleep, stress, and even junk food consumption, alongside a couple medical variables like BMI and blood pressure. These differences must be acknowledged when we use our models because the first data set creates a medical model that is tailored to a specific group, while the second allows for broader analysis.
+
+The only shared predictive variable between the models was age. Although Model 1 uses age as a continuous variable and a categorical variable (using the groups Old & Young), while Model 2 uses age only as categorical (using multiple age groups). The variables glucose, high glucose and a woman with many pregnancies is unique to Model 1. And the variables physical activity, family history, and medication use were all unique predictors to Model 2.
+
+To illustrate how our models differ, we can use an individual who has all the predictive variables.
+
+Let's assume we have a 55-year-old individual with high glucose levels (128), family history of diabetes, no children, minimal physical activity, and no regular medications.
+
+***Model 1:***
+
+$$
+\text{odds(Diabetic[yes])} = e^{-0.1744 - 0.0055 \cdot 55_\text{Age} + 
+1.796 \cdot 1_\text{Old}  + 0.0049 \cdot 128_\text{Glucose} + .1215 \cdot 1_\text{HighGlucose}}
+$$
+
+The odds that this individual is diabetic using Model 1 are approximately ***7.91***.
+
+***Model 2:***
+
+$$
+\text{odds(Diabetic[yes])} = e^{-4.1516  + 
+1.9093 \cdot 1_\text{Age[50-59]} + 1.2875 \cdot 1_\text{FamilyDiabetes[yes]} - 0.8359 \cdot 1_\text{PhysicallyActive[less than half an hr]}}
+$$
+
+The odds that this individual is diabetic using Model 2 are approximately ***0.167***.
+
+The two models produce very different odds estimates for the same individual due to differences in predictor selection and weighting. Model 1 uses glucose as an important variable and Model 2 doesn't even account for it. These differences in odds predictions highlight that predictor variables can have a big impact on model outcomes. Model 1 may over predict for individuals with high glucose, while Model 2 may under predict by not including glucose as a direct factor. The choice of model may depend on the context of that individual.
+
+# Task 3 - Behavior Risk Factor Surveillance System
+
+The third data set we looked at is the largest of the data sets. This data set came from *the Behavioral Risk Factor Surveillance System (BRFSS)*, which is a health-related telephone survey done by the CDC annually. Our data is from the 2015 survey. The survey collects data from over 400,000 Americans, but the provided data is a smaller cleaned subset. There are 21 predictors and an output variable called `Diabetes_Binary`, which is 0 for “not diabetes” and 1 for “diabetes or pre-diabetes”. The variables includes if the individual has high blood pressure, high cholesterol, their BMI, sex, age, income, mental and physical health rating, and several other health categories.
+
+## Part 1 - Building and explaining our model
+
+```{r}
+dia = read.csv(file.path("~/Desktop/DS-325/diabetesTask3Complete.csv"))
+
+
+diaCleaned = dia %>%
+  mutate(CholCheck = ifelse(CholCheck == 0, "Not checked", "Checked")) %>%
+  mutate(Smoker = ifelse(Smoker == 1, "Smoker","Non-Smoker")) %>%
+  mutate(Stroke = ifelse(Stroke == 1, "Yes", "No")) %>%
+  mutate(HeartDiseaseorAttack = ifelse(HeartDiseaseorAttack == 1, "Yes","No")) %>%
+  mutate(PhysActivity = ifelse(PhysActivity == 1, "Yes", "No")) %>%
+  mutate(Fruits = ifelse(Fruits == 1, "Yes","No")) %>%
+  mutate(Veggies = ifelse(Veggies == 1, "Yes","No")) %>%
+  mutate(HvyAlcoholConsump = ifelse(HvyAlcoholConsump == 1, "Yes","No")) %>%
+  mutate(AnyHealthcare = ifelse(AnyHealthcare == 1, "Yes","No")) %>%
+  mutate(NoDocbcCost = ifelse(NoDocbcCost == 1, "Yes","No")) %>%
+  mutate(DiffWalk = ifelse(DiffWalk == 1, "Yes","No"))
+  
+training_rows <- sample( 1:nrow(diaCleaned), size = floor(0.80*nrow(diaCleaned)), replace=FALSE)
+training <- diaCleaned[training_rows, ]
+testing <- diaCleaned[-training_rows, ]
+
+
+```
+
+To determine which variables we will include and exclude in our model, we did a stepwise regression that went forward and backwards. This approach is efficient with large numbers of predictors (There are 22 in this data set), and does a decent job at finding a good model. The logic combines the forward selection process (starting with no variables and adding significant ones) with the backward elimination process (starting with all variables and removing insignificant ones) and looks for the best Akaike Information Criterion (AIC is a mathematical method for evaluating how well a model fits the data it was generated from). The process continues until adding/removing more predictors does not improve the model significantly, or another stopping criteria is met.
+
+We didn't engineer any significant features, but we converted most binary values to categorical just so they were easier to understand in the model. For example, the `HighBP` column, which was 1 if the person has high cholesterol, and 0 if not, was turned into `high BP` or `not high bp`.
+
+Before building the model, we looked at the relationships between the Diabetes_binary (1 if person has diabetes, 0 if not) variable and the variables chosen to include the model.
+
+```{r}
+ggplot(diaCleaned, aes(x=age, fill=as.factor(Diabetes_binary))) +
+  geom_bar(position="fill") + 
+  labs(fill='Diabetic Outcome',title="Fig. 3.1: Percent of data that has diabetes for dif. ages",y="Count (%)",x='Age') +
+  scale_fill_manual(
+    values = c("1" = "lightcoral", "0" = "lightblue"),
+    labels = c("1" = "Diabetic", "0" = "Non-diabetic")
+  )
+```
+
+**Figure 3.1** shows different age groups and what percent of people have diabetes in each group. We can see that as age goes up, so does the percent that has diabetes.
+
+```{r}
+customOrder <- c("poor", "fair", "good", "very good", "excellent")
+
+diaCopy = diaCleaned
+diaCopy$GeneralHealth <- factor(dia$GeneralHealth, levels = customOrder)
+
+ggplot(diaCopy, aes(x = GeneralHealth, fill = as.factor(Diabetes_binary))) +
+  geom_bar(position = "fill") + 
+  scale_fill_manual(
+    values = c("1" = "lightcoral", "0" = "lightblue"),
+    labels = c("1" = "Diabetic", "0" = "Non-diabetic")
+  ) +
+  labs(fill = "Diabetic Outcome", title = "Fig. 3.2: General Health Categories colored by Diabetic status", x = 'General Health Category',y="Count (%)")
+```
+
+**Figure 3.2** shows different general health categories and what percent of people have diabetes in each category. We can see that as general health quality decreases, the percent that has diabetes increases.
+
+```{r}
+ggplot(diaCleaned, aes(x=Income, fill=as.factor(Diabetes_binary))) +
+  geom_bar(position="fill") + 
+  labs(fill="Diabetic Outcome",title="Fig. 3.3: Income Levels colored by Diabetic status",y="Count (%)") +
+  theme(axis.text.x = element_text(angle = 45, hjust = 1)) +
+  scale_fill_manual(
+    values = c("1" = "lightcoral", "0" = "lightblue"),
+    labels = c("1" = "Diabetic", "0" = "Non-diabetic")
+  )
+
+```
+
+**Figure 3.3** shows different income groups and what percent of people have diabetes in each group. We can see that as income increases, the percent that has diabetes generally decreases.
+
+```{r}
+ggplot(diaCleaned, aes(x=HighBP, fill=as.factor(Diabetes_binary))) +
+  geom_bar(position="fill") + 
+  labs(fill="Diabetic Outcome",title="Fig. 3.4: High BP vs Not High and Diabetic status",y="Count (%)", x='High Blood Pressure?') + 
+  scale_fill_manual(
+    values = c("1" = "lightcoral", "0" = "lightblue"),
+    labels = c("1" = "Diabetic", "0" = "Non-diabetic")
+  )
+```
+
+**Figure 3.4** shows the people that have high blood pressure vs those that don't. We can see that there are more people with high blood pressure that have diabetes than those who don't have high blood pressure.
+
+```{r}
+ggplot(diaCleaned, aes(x=HighChol, fill=as.factor(Diabetes_binary))) +
+  geom_bar(position="fill") + 
+  labs(fill="Diabetic Outcome",title="Fig. 3.5: High Chol vs Not High and Diabetic status",y="Count (%)", x='High Cholesterol?') + 
+  scale_fill_manual(
+    values = c("1" = "lightcoral", "0" = "lightblue"),
+    labels = c("1" = "Diabetic", "0" = "Non-diabetic")
+  )
+```
+
+**Figure 3.5** shows the people that have high cholesterol vs those that don't. We can see that there are more people with high cholesterol that have diabetes than those who don't have high cholesterol.
+
+```{r}
+ggplot(diaCleaned, aes(x=CholCheck, fill=as.factor(Diabetes_binary))) +
+  geom_bar(position="fill") + 
+  labs(fill="Diabetic Outcome",title="Fig. 3.6: CholCheck and Diabetic status",y="Count (%)", x='Cholesterol Level been checked in last 5 years?') + 
+  scale_fill_manual(
+    values = c("1" = "lightcoral", "0" = "lightblue"),
+    labels = c("1" = "Diabetic", "0" = "Non-diabetic")
+  )
+```
+
+**Figure 3.6** shows the people that have checked their cholesterol level in the past 5 years vs those who haven't. We can see that there are more people who have checked that have diabetes than those who haven't. One hypothesis is that the number of people who haven't checked that have diabetes is lower because they haven't checked recently, so they just assume they don't have it.
+
+```{r}
+ggplot(diaCleaned, aes(x=HeartDiseaseorAttack, fill=as.factor(Diabetes_binary))) +
+  geom_bar(position="fill") + 
+  labs(fill="Diabetic Outcome",title="Fig. 3.7: Heart Disease or Attack and Diabetic status",y="Count (%)", x='Has or has had heart disease or heart attack?') + 
+  scale_fill_manual(
+    values = c("1" = "lightcoral", "0" = "lightblue"),
+    labels = c("1" = "Diabetic", "0" = "Non-diabetic")
+  )
+```
+
+**Figure 3.6** shows the people that have or have had a heart disease or heart attack vs those that haven't. We can see that there are more people that have or have had a heart disease or heart attack that have diabetes than those who have never had either.
+
+```{r}
+ggplot(dia, aes(x=BMI, fill=as.factor(Diabetes_binary))) +
+  geom_density(alpha = 0.5) +
+  labs(title='Fig. 3.8: BMI colored by Diabetes Status',fill='Diabetic Outcome') +
+  scale_fill_manual(
+    values = c("1" = "lightcoral", "0" = "lightblue"),
+    labels = c("1" = "Diabetic", "0" = "Non-diabetic")
+  )
+```
+
+Lastly, **Figure 3.6** shows the BMI density colored by diabetic status. It's nothing significant, but those with a higher BMI tend to have diabetes according to this plot.
+
+After visualizing the data to confirm relationships, we created this full logistic regression equation:
+
+### Our Model {.tabset}
+
+#### Log Odds Equation (logit) 
+
+$$
+\text{logodds(Diabetic[yes])} = -4.3277 - 0.708814 \cdot \text{HighBP}_\text{Not High BP} \\
+ + 0.073238 \cdot \text{BMI} - 0.461018 \cdot \text{HighChol}_\text{Not High Cholesterol} \\
+ - 1.426273 \cdot \text{CholCheck}_\text{Not Checked} + 0.326934 \cdot \text{HeartDiseaseorAttack}_\text{Yes} \\
+ + \text{Income}_\text{range}  + \text{age}_\text{range}  + \text{GeneralHealth}_\text{value}
+$$
+
+#### Odds Equation 
+$$
+\text{odds(Diabetic[yes])} = e^{-4.3277 - 0.708814 \cdot \text{HighBP}_\text{Not High BP} \\
+ + 0.073238 \cdot \text{BMI} - 0.461018 \cdot \text{HighChol}_\text{Not High Cholesterol} \\
+ - 1.426273 \cdot \text{CholCheck}_\text{Not Checked} + 0.326934 \cdot \text{HeartDiseaseorAttack}_\text{Yes} \\
+ + \text{Income}_\text{range}  + \text{age}_\text{range}  + \text{GeneralHealth}_\text{value}}
+$$
+
+#### Probability Equation 
+$$
+\text{P(Diabetic[yes])} = \frac{e^{-4.3277 - 0.708814 \cdot \text{HighBP}_\text{Not High BP} \\
+ + 0.073238 \cdot \text{BMI} - 0.461018 \cdot \text{HighChol}_\text{Not High Cholesterol} \\
+ - 1.426273 \cdot \text{CholCheck}_\text{Not Checked} + 0.326934 \cdot \text{HeartDiseaseorAttack}_\text{Yes} \\
+ + \text{Income}_\text{range}  + \text{age}_\text{range}  + \text{GeneralHealth}_\text{value}}}{1+e^{-4.3277 - 0.708814 \cdot \text{HighBP}_\text{Not High BP} \\
+ + 0.073238 \cdot \text{BMI} - 0.461018 \cdot \text{HighChol}_\text{Not High Cholesterol} \\
+ - 1.426273 \cdot \text{CholCheck}_\text{Not Checked} + 0.326934 \cdot \text{HeartDiseaseorAttack}_\text{Yes} \\
+ + \text{Income}_\text{range}  + \text{age}_\text{range}  + \text{GeneralHealth}_\text{value}}}
+$$
+
+### Explaining Our Model
+
+
+Here, $\text{logit}(p) = \ln\left(\frac{p}{1-p}\right)$ is the log-odds of the outcome. Where the coefficients for income, age, and general health can be found in the tables below:
+
+### General Health
+
+| General Health | Coefficient |
+|----------------|-------------|
+| Poor           | 1.986692    |
+| Good           | 1.496184    |
+| Very Good      | 0.852811    |
+
+### Age
+
+| Age Group   | Coefficient |
+|-------------|-------------|
+| 30-39       | 0.466550    |
+| 40-49       | 0.864972    |
+| 50-59       | 1.268957    |
+| 60-69       | 1.652383    |
+| 70-79       | 1.780725    |
+| 80 or older | 1.855989    |
+
+### Income
+
+| Income Level    | Coefficient |
+|-----------------|-------------|
+| Less than \$15K | 0.009782    |
+| Less than \$20K | 0.190615    |
+| Less than \$25K | 0.028861    |
+| Less than \$35K | -0.087705   |
+| Less than \$50K | -0.161550   |
+| Less than \$75K | -0.170808   |
+| More than \$75K | -0.402920   |
+
+Our full model tells us a lot. For starters, we can see that not having high blood pressure, high cholesterol, not having your cholesterol checked in the past 5 years (CholCheck), and higher incomes cause the odds of having diabetes to decrease. Each unit increase in BMI causes the odds to rise by 0.073238, and having a heart disease or having a heart attack in your lifetime causes the odds to rise by 0.326934. Looking at the general health table, we can see that as general health gets worse, the odds increase. The age table tells us that as you get older, the odds of having diabetes increase according to our model. Generally, healthy and young individuals with a good income have lower odds of having diabetes.
+
+To determine how good our model is, we looked at the confusion matrices and success/failure rates below.
+
+```{r}
+training_model = glm(data = training, Diabetes_binary~GeneralHealth+ HighBP+ BMI+ age+ HighChol+ CholCheck+ HeartDiseaseorAttack+ Income+ HvyAlcoholConsump+ Sex, family=binomial)
+
+predictedProbs <- predict(training_model, newdata = training, type = "response")
+
+rocCurve <- roc(training$Diabetes_binary, predictedProbs)
+
+best_threshold <- as.numeric(coords(rocCurve, "best", ret = "threshold"))
+best_threshold
+```
+
+```{r}
+summary(training_model)
+
+training <- training %>% 
+  mutate(
+    training_predictions = predict.glm(training_model, newdata=training, type="response"),
+    predicted_class = ifelse(training_predictions < 0.5, "Predicted No Diabetes", "Predicted Diabetes"),
+    spam_class = ifelse(Diabetes_binary == 0, "Is Not Diabetic","Is Diabetic")
+  )
+testing <- testing %>% 
+  mutate(
+    testing_predictions = predict.glm(training_model, newdata=testing, type="response"),
+    predicted_class = ifelse(testing_predictions < 0.5, "Predicted No Diabetes", "Predicted Diabetes"),
+    spam_class = ifelse(Diabetes_binary == 0, "Is Not Diabetic","Is Diabetic")
+  )
+
+( training_confusion_matrix <- table(training$spam_class , training$predicted_class) )
+( testing_confusion_matrix <- table(testing$spam_class , testing$predicted_class) )
+training_class_success_rate <- sum(diag(training_confusion_matrix)) / nrow(training)
+training_class_error_rate <- 1 - training_class_success_rate
+testing_class_success_rate <- sum(diag(testing_confusion_matrix)) / nrow(testing)
+testing_class_error_rate <- 1 - testing_class_success_rate
+
+training_class_success_rate
+training_class_error_rate
+testing_class_success_rate
+testing_class_error_rate
+```
+
+```{r,results='markup'}
+kable(training_confusion_matrix,caption="Training Cofusion Matrix")
+kable(testing_confusion_matrix,caption="Testing Cofusion Matrix")
+```
+
+The two tables show us how many people who have and don't have diabetes that we accurately predicted using the testing and training data. For example, we predicted that 652 people have diabetes using the testing data, while only 475 people of those predicted 652 actually have diabetes (177 false positives). On the other hand, we predicted that 548 people don't have diabetes, while 403 of those 548 actually don't have diabetes (145 false negatives). With these numbers, we concluded that our Model successfully predicted a person having/not having diabetes 73.17% of the time, and predicted unsuccessfully 26.83% of the time. If our model was used in the real world, it would accurately predict diabetes roughly 3/4 of the time. While 75% is promising, our model still has a 25% chance of producing a false result. A false positive might cause unnecessary anxiety and stress for patients and unnecessary costs for follow-up tests or treatments. A false negative might cause delay in diagnosis and treatment, increasing the risk of complications, and a false sense of security for those incorrectly predicted to be non-diabetic. In a medical context, accuracy must be balanced with sensitivity, specificity, and ethical considerations to ensure that the model is a valuable and trustworthy tool for managing diabetes.
+
+Our cutoff level we decided to use for classifying as diabetes vs. non-diabetes was 0.45, and we determined this by analyzing the Receiver Operating Characteristic (ROC) curve, which helps assess the overall diagnostic performance of a test and determine a cutoff threshold. We found the best threshold by maximizing Youden's J statistic (Sensitivity + Specificity − 1).
+
+```{r}
+sum(diaCleaned$Diabetes_binary == 1)/nrow(diaCleaned)
+```
+
+Despite the false positives and negatives, our model was still pretty successful with a ***73.17% success rate***. This means that our model correctly classifies 73.1% of the cases. To see if our model is statistically different than a null or naive model we can run a hypothesis test.
+
+The null model tells us how likely you are in predicting if a person has diabetes if you assume everyone has diabetes. If you do so, you'll get 50.13% of your predictions right. To see if our model is statistically significantly better than that, we performed a hypothesis test.
+
+***Hypothesis Test***
+
+$H_0$: $p=0.5013$ (Our models success rate is equal to the default rate of 50.13%).
+
+$H_A$: $p>0.5013$ (Our models success rate is better than 50.13%).
+
+Our Model Success Rate (On Testing Data): 73.17%
+
+Confidence level: 95%
+
+z-score = $\frac{\hat{p} - p_0}{\sqrt{\frac{p_0(1 - p_0)}{n}}}$ = 35.69354
+
+This z-score is extremely high, and gives us a p-value of literally 0.
+
+With a p-value of $0$ (less than the significance level of 0.05), we reject the null hypothesis that the proportion of success is 50.13%. This indicates that the proportion of success when using our model as a predictor is statistically significantly better than 50.13%. The observed data suggests the proportion of success is around 73.17% with our model.
+
+## Part 2 - Make predictions on new data
+
+After building our best model, we tested it on a new data set with missing values, and used our model to predict if each individual has diabetes or not.
+
+## Part 3 - Compare models
+
+After building our third and final model, we compared it to our previous two models. The data set for part 3 is much bigger than the other two data sets, and has the most variables, giving us a lot more data to work with. It's variables are similar to the variables found in the second data set, but it includes more data on cholesterol, income and education categories, and a few more variables related to general health and health history like a general health rating, if the individual eats fruits or vegetables, and if they have a history of strokes or heart diseases/attacks. As mentioned earlier, these differences are important to talk about because each model we made allows for a broader analysis.
+
+The only common variable between all three models is age. To illustrate how our models differ, we can use the individual as earlier, with a few more characteristics.
+
+Let's assume we have a 55-year-old individual with high glucose levels (128), family history of diabetes, no children, minimal physical activity, and no regular medications. This individual also has high blood pressure, a BMI index of 35, high cholesterol, has checked their cholesterol levels recently, has never had a heart disease or attack, makes less than \$75K a year, and ranked their general health as 'good'.
+
+***Model 1:***
+
+$$
+\text{odds(Diabetic[yes])} = exp(-0.1744 - 0.0055 \cdot 55_\text{Age} + 
+1.796 \cdot 1_\text{Old}  + 0.0049 \cdot 128_\text{Glucose} + .1215 \cdot 1_\text{HighGlucose})
+$$
+
+The odds that this individual is diabetic using Model 1 are approximately ***7.91***.
+
+The probability that this individual is diabetic using Model 1 is approximately **88.77%**.
+
+***Model 2:***
+
+$$
+\text{odds(Diabetic[yes])} = exp(-4.1516  + 
+1.9093 \cdot 1_\text{Age[50-59]} + 1.2875 \cdot 1_\text{FamilyDiabetes[yes]} - 0.8359 \cdot 1_\text{PhysicallyActive[less than half an hr]})
+$$
+
+The odds that this individual is diabetic using Model 2 are approximately ***0.167***.
+
+The probability that this individual is diabetic using Model 3 is approximately **14.3%**.
+
+***Model 3:***
+
+$$
+\begin{aligned}
+\text{odds(Diabetic[yes])} = & exp(-4.3277 - 0.708814 \cdot 0_{\text{HighBP}_\text{Not High BP}} \\
+& + 0.073238 \cdot 35_{\text{BMI}} - 0.461018 \cdot 0_{\text{HighChol}_\text{Not High Cholesterol}} \\
+& - 1.426273 \cdot 0_{\text{CholCheck}_\text{Not Checked}} + 0.326934 \cdot 0_{\text{HeartDiseaseorAttack}_\text{Yes}} \\
+& - \ 0.170808_{\text{Income}_\text{Less than 75k}} \ + \ 1.268957_{\text{age}_\text{50-59}} \ + \ 1.496184_{\text{GeneralHealth}_\text{good}})
+\end{aligned}
+$$
+
+The odds that this individual is diabetic using Model 3 are approximately **2.293234**
+
+The probability that this individual is diabetic using Model 3 is approximately **69.63%**.
+
+Looking at the odds and probabilities of each model, we get very different results. If we used a cutoff threshold of 50%, model 1 and 3 would conclude this individual would have diabetes, while model 2 would conclude that they do not have diabetes. We thought it was interesting that model 2 told us the individual doesn't have diabetes, so we decided to compare models with a different individual, to see how the odds/probabilities would differ again.
+
+The next individual is 24 years old, has low glucose levels (90), no family history of diabetes, no children, a lot of physical activity, and no regular medications. This individual also has normal blood pressure, a BMI index of 24, normal cholesterol, has not checked their cholesterol levels recently, has never had a heart disease or attack, makes less than \$75K a year, and ranked their general health as 'very good'.
+
+With the new individual, here are the new odds and probabilities for each model:
+
+***Model 1:***
+
+$$
+\text{odds(Diabetic[yes])} = exp(-0.1744 - 0.0055 \cdot 24_\text{Age} - 
+0.1376 \cdot 1_\text{Young}  + 0.0049 \cdot 90_\text{Glucose})
+$$
+
+The odds that this individual is diabetic using Model 1 are approximately **0.9970045**.
+
+The probability that this individual is diabetic using Model 1 is approximately **49.93%**.
+
+***Model 2:***
+
+$$
+\text{odds(Diabetic[yes])} = exp(-4.1516 + 0.7526⋅1_{\text{PhysicallyActive[one hr or more]}})
+$$
+
+The odds that this individual is diabetic using Model 2 are approximately **0.01573921**.
+
+The probability that this individual is diabetic using Model 3 is approximately **1.55%**.
+
+***Model 3:***
+
+$$
+\begin{aligned}
+\text{odds(Diabetic[yes])} = & exp(-4.3277 - 0.708814 \cdot 1_{\text{HighBP}_\text{Not High BP}} \\
+& + 0.073238 \cdot 24_{\text{BMI}} - 0.461018 \cdot 1_{\text{HighChol}_\text{Not High Cholesterol}} \\
+& - 1.426273 \cdot 1_{\text{CholCheck}_\text{Not Checked}} + 0.326934 \cdot 0_{\text{HeartDiseaseorAttack}_\text{Yes}} \\
+& - \ 0.170808_{\text{Income}_\text{Less than 75k}} \ + \ 0.852811{\text{GeneralHealth}_\text{very good}})
+\end{aligned}
+$$
+
+The odds that this individual is diabetic using Model 3 are approximately **0.03636102**.
+
+The probability that this individual is diabetic using Model 3 is approximately **3.51%**.
+
+If we again used a cutoff threshold of 50%, Model 2 and Model 3 would conclude this individual does not have diabetes. Model 1 is just below the threshold but still predicts that this individual does not have diabetes. Looking at these two examples, should we expect each model to produce similar probabilities for every individual? We believe they will often be similar, but the predictions will vary based on the individual and the model used.
+
+At a high level, all three models aim to classify whether someone has diabetes using different sets of predictors. However, the models differ in how they incorporate variables. Model 1 focuses on basic factors like age and glucose levels, which limits its predictive power. It gave a high probability for the first individual and a borderline probability for the second. Model 2 adds categorical variables, like family history and physical activity, but includes fewer overall variables compared to Model 3. Its predictions are more conservative, resulting in the lowest probabilities for both examples. Model 3 uses the broadest data set, including variables related to health, income, and lifestyle. This allows for more detailed predictions, such as factoring in how the first individual’s high BMI and good general health interacted to produce a moderate probability.
+
+Age is the only common variable across all three models, yet it is handled differently. Model 1 treats age as a continuous factor, leading to small changes in predictions. In contrast, Models 2 and 3 group age into categories, capturing broader trends within age ranges. These differences stem from how the data sets were structured. Other variables, like glucose levels and physical activity, also vary in how they are modeled. The broader data set in Model 3, which includes detailed health history and socioeconomic factors, enables more complex predictions. It captures relationships that simpler data sets (like those in Models 1 and 2) can't. This demonstrates the importance of using comprehensive data when building predictive models.
+
+Overall, the predictions from each model should be understood within the context of its data and limitations. While broader datasets like Model 3’s offer greater insight, simpler models may still provide useful predictions depending on the situation. These examples highlight how the choice of data and variables can significantly affect model performance and outcomes.
+
+# Task 4 - Ethics
+
+When observing the good and bad of mining anonymous health data there are a few key ideas we want to bring to light. The first is that overall this is a good thing for humanity because this practice enables researchers to identify disease trends, improve treatments, and potentially save lives, all while for the most part keeping the users data entirely anonymous. By analyzing large data sets, "researchers can uncover patterns that are not apparent in smaller studies, leading to breakthroughs in public health initiatives (Global Health Data Methods, 2024)." These large data set's, while still expensive, are not as costly as running a bunch of personal studies, tests and experiments. Thus it encourages more researchers to investigate potential solutions that otherwise would have been hidden behind a large pay wall or extensive time of observation for personal data.
+
+Although in many ways this is great, it is still very important to take into account several of the biases that are present within large medical data. Most notably, populations with limited healthcare access will be under represented in the data. This results in insufficient data when compared to the entirety of the world and as a consequence conclusions can be drawn where they shouldn't be. A study by Science Daily concludes that "Pulse oximeters -- one of the most common medical devices used in global healthcare -- can provide significantly overestimated oxygen saturation readings in people with darker skin tones, according to the most comprehensive study ever to explore the issue." Then throughout this study they went on to explain that historically, pulse oximeters and other medical devices were developed and tested primarily on light-skinned individuals, with less consideration for diverse populations. This example highlights the effects of groups being over represented in these large data collections. When using data in research, it is crucial that we, as researchers, ensure the data set is comprehensive and representative of all relevant variables that contribute to our conclusions.
+
+Finally, we think it's important to question just how anonymous this data is. It has become a growing concern that when large medical companies share your data, with just a few bits of information, can backtrack to the patient themselves. The University of Melbourne states "In August 2016, Australia’s federal Department of Health published medical billing records of about 2.9 million Australians online. These records came from the Medicare Benefits Scheme (MBS) and the Pharmaceutical Benefits Scheme (PBS) containing 1 billion lines of historical health data from the records of around 10 per cent of the population. These longitudinal records were de-identified, a process intended to prevent a person’s identity from being connected with information, and were made public on the government’s open data website as part of its policy on accessible public data. Now, we find that patients can be re-identified, using known information about the person to find their record. This was disclosed to the Department in December 2016." In summary what we understand is that people who use this public knowledge will be able to identify the person it was collected from. In turn they can potentially target you in ways such as higher interest rates, higher insurance premiums, or exclusion from certain opportunities. This of course is not ethical considering that it should be anonymous whereas evidently this is not always the case.
+
+# Conclusion
+
+The ability to predict diabetes is very valuable, as it enables the identification of at-risk individuals and the opportunity to mitigate the effects of the condition. Throughout this paper, we analyzed several distinct data sets and built predictive models to determine if we could create a reliable method for identifying diabetes using consistent data. Using three unique data sets with different variables and populations, we developed three models that varied significantly. The first data set contained information on a few hundred women from Pima, India. We discovered that variables like age, glucose levels, and the number of pregnancies played significant roles in predicting whether an individual had diabetes. The second data set came from a different population and included general health-related predictors, such as age, gender, smoking, alcohol consumption, junk food intake, BMI, sleep patterns, and family history of diabetes. Our best-performing model for this data set focused on age, family history, physical activity, and regular medication use. The third data set was the broadest, containing 6,000 entries with 22 variables, including detailed health ratings (general, mental, and physical health), along with variables present in the other data sets like age, gender, BMI, blood pressure, and cholesterol. Our best model for this data set focused on age range, general health, income, BMI, high blood pressure, cholesterol, and history of heart disease or heart attacks.
+
+While all three models shared age as a predictor, their approaches and results varied considerably. When tested, Models 1 and 3 accurately predicted diabetes approximately 75% of the time, while Model 2 achieved an accuracy rate of roughly 89%. This suggests that Model 2 was the most effective at predicting diabetes within its given data set.
+
+In addition to assessing the technical aspects of predictive modeling, it is vital to consider the ethical implications of using large-scale health data. On the positive side, analyzing anonymous health data enables researchers to uncover patterns, identify disease trends, and develop better treatments in a cost-effective and time-efficient manner. However, there are significant concerns. One big issue is representativeness: populations with limited healthcare access are often underrepresented in large data sets, which can lead to biased models and inaccurate conclusions for these groups. For example and as mentioned earlier in a study done by ScienceDaily, medical devices like pulse oximeters have been shown to overestimate oxygen saturation in darker-skinned individuals because they were primarily developed using data from light-skinned populations. These biases can produce injustices in the medical field if not addressed during the data collection and modeling process.
+
+While health data is often anonymized, it is not always secure. Cases such as the re-identification of anonymized health records in Australia demonstrate the risks of insufficient privacy safeguards. Individuals’ data can potentially be traced back to them, exposing them to discriminatory practices like higher insurance premiums or exclusion from certain opportunities. This highlights the ethical responsibility of researchers and institutions to ensure data security and prevent misuse.
+
+In conclusion, predictive modeling holds so much potential for improving public health outcomes, particularly in identifying and managing chronic conditions like diabetes. However, it is equally important to recognize and address the ethical challenges associated with data collection and analysis. By prioritizing diverse, representative data sets and implementing privacy protections, we can use predictive modeling while adhering to ethical standards and promoting equitable healthcare.
+
+# Bibliography
+
+“Detailed Study Demonstrates How Pulse Oximeters Significantly Overestimate Oxygen Readings in People with Darker Skin Tones.” ScienceDaily, ScienceDaily, 29 Feb. 2024, www.sciencedaily.com/releases/2024/02/240229124630.htm.
+
+“Ethics of Collecting and Using Health Data.” Global Health Data Methods, 3 Nov. 2022, globalhealthdata.org/ethics-of-collecting-and-using-health-data/.
+
+Culnane, Dr Chris. “The Simple Process of Re-Identifying Patients in Public Health Records.” Pursuit by the University of Melbourne, The University of Melbourne, 10 July 2024, pursuit.unimelb.edu.au/articles/the-simple-process-of-re-identifying-patients-in-public-health-records.
